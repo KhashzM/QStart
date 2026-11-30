@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <linearGradient id="dockGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#4A90D9;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#357ABD;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  
+  <!-- Dock 背景 -->
+  <rect x="5" y="30" width="90" height="50" rx="10" ry="10" fill="url(#dockGradient)" opacity="0.9"/>
+  
+  <!-- Dock 图标占位 -->
+  <rect x="15" y="40" width="20" height="20" rx="4" ry="4" fill="white" opacity="0.9"/>
+  <rect x="40" y="40" width="20" height="20" rx="4" ry="4" fill="white" opacity="0.9"/>
+  <rect x="65" y="40" width="20" height="20" rx="4" ry="4" fill="white" opacity="0.9"/>
+  
+  <!-- 运行指示器 -->
+  <circle cx="25" cy="65" r="3" fill="#4CAF50"/>
+  <circle cx="50" cy="65" r="3" fill="#4CAF50"/>
+  <circle cx="75" cy="65" r="3" fill="white" opacity="0.5"/>
+  
+  <!-- 底部阴影 -->
+  <rect x="10" y="75" width="80" height="5" rx="2" ry="2" fill="rgba(0,0,0,0.2)"/>
+</svg>

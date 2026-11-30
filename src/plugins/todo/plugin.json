@@ -1,0 +1,13 @@
+{
+    "name": "待办事项",
+    "version": "1.0.0",
+    "description": "待办事项管理插件，支持待办列表的创建、编辑、完成和删除",
+    "author": "QStart",
+    "main_module": "todo_plugin.py",
+    "files": [
+        "todo_plugin.py",
+        "todo_dialog.py",
+        "__init__.py"
+    ],
+    "keywords": ["todo", "待办", "任务"]
+}

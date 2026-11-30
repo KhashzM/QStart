@@ -359,10 +359,11 @@ class PluginManagerDialog(QDialog):
 
         # 查找插件配置文件
         plugin_dir = os.path.dirname(plugin_path)
-        config_path = os.path.join(plugin_dir, "plugin.json")
+        is_plugin_dir = os.path.basename(plugin_dir) != "plugins"
+        config_path = os.path.join(plugin_dir, "plugin.json") if is_plugin_dir else None
         data_files = []
         
-        if os.path.exists(config_path):
+        if config_path and os.path.exists(config_path):
             import json
             with open(config_path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
@@ -377,7 +378,10 @@ class PluginManagerDialog(QDialog):
                 existing_data_files.append(df)
         
         # 构建确认消息
-        message = f"确定要卸载插件「{plugin_name}」吗？\n\n文件位置: {plugin_path}"
+        if is_plugin_dir:
+            message = f"确定要卸载插件「{plugin_name}」吗？\n\n将删除整个插件目录: {plugin_dir}"
+        else:
+            message = f"确定要卸载插件「{plugin_name}」吗？\n\n文件位置: {plugin_path}"
         if existing_data_files:
             message += f"\n\n该插件产生的数据文件:\n{chr(10).join(existing_data_files)}"
         
@@ -393,13 +397,18 @@ class PluginManagerDialog(QDialog):
                 # 先禁用插件
                 self.pm.disable(plugin_name)
                 
-                # 删除插件文件
-                os.remove(plugin_path)
-                
-                # 删除对应的 .pyc 文件
-                pyc_path = plugin_path.replace(".py", ".pyc")
-                if os.path.exists(pyc_path):
-                    os.remove(pyc_path)
+                if is_plugin_dir:
+                    # 删除整个插件目录
+                    import shutil
+                    shutil.rmtree(plugin_dir)
+                else:
+                    # 删除单个插件文件
+                    os.remove(plugin_path)
+                    
+                    # 删除对应的 .pyc 文件
+                    pyc_path = plugin_path.replace(".py", ".pyc")
+                    if os.path.exists(pyc_path):
+                        os.remove(pyc_path)
                 
                 # 删除数据文件（如果用户确认）
                 if existing_data_files:
@@ -442,6 +451,7 @@ class PluginManagerDialog(QDialog):
             return
 
         plugins_dir = self.pm._plugins_dir
+        print(f"[插件安装] 插件目录: {plugins_dir}")
         
         try:
             if file_path.endswith('.json'):
@@ -452,8 +462,24 @@ class PluginManagerDialog(QDialog):
                 self._install_plugin_from_py(file_path, plugins_dir)
             
             # 重新加载插件
-            self.pm.reload_plugins()
+            loaded = self.pm.reload_plugins()
+            print(f"[插件安装] 重新加载插件完成，已加载: {loaded}")
             self._build_cards()
+            
+            # 检查插件是否安装成功
+            if plugin_name not in loaded:
+                # 尝试获取更详细的错误信息
+                target_plugin_dir = os.path.join(plugins_dir, plugin_folder_name)
+                init_exists = os.path.exists(os.path.join(target_plugin_dir, '__init__.py'))
+                json_exists = os.path.exists(os.path.join(target_plugin_dir, 'plugin.json'))
+                QMessageBox.warning(
+                    self, "插件加载失败",
+                    f"文件已复制到 {target_plugin_dir}，但插件加载失败。\n\n"
+                    f"__init__.py 存在: {init_exists}\n"
+                    f"plugin.json 存在: {json_exists}\n\n"
+                    f"已加载插件: {', '.join(loaded) if loaded else '无'}\n\n"
+                    f"请检查控制台输出或尝试重载插件。"
+                )
         except Exception as e:
             QMessageBox.warning(self, "错误", f"安装失败: {str(e)}")
 
@@ -507,31 +533,48 @@ class PluginManagerDialog(QDialog):
         
         # 复制所有文件到插件目录
         for file_name in files:
-            src_path = os.path.join(config_dir, file_name)
+            # 处理相对路径（如 ../sticky_notes/logo.svg）
+            if file_name.startswith('../'):
+                # 计算实际源路径
+                src_path = os.path.normpath(os.path.join(config_dir, file_name))
+                # 计算目标路径（保持相对目录结构）
+                rel_path = file_name[3:]  # 去掉 ../
+                target_path = os.path.join(target_plugin_dir, rel_path)
+                # 创建目标目录
+                os.makedirs(os.path.dirname(target_path), exist_ok=True)
+            else:
+                src_path = os.path.join(config_dir, file_name)
+                # 支持子目录文件（如 sing-box-windows-amd64/sing-box.exe）
+                if '/' in file_name or '\\' in file_name:
+                    target_path = os.path.join(target_plugin_dir, file_name)
+                    # 创建目标目录
+                    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+                else:
+                    target_path = os.path.join(target_plugin_dir, os.path.basename(file_name))
+            
             if not os.path.exists(src_path):
-                print(f"警告：文件不存在: {src_path}")
+                print(f"[插件安装] 警告：文件不存在: {src_path}")
                 continue
             
-            target_path = os.path.join(target_plugin_dir, os.path.basename(file_name))
+            print(f"[插件安装] 复制文件: {src_path} -> {target_path}")
             shutil.copy2(src_path, target_path)
         
         # 复制 plugin.json 到插件目录
         target_json_path = os.path.join(target_plugin_dir, 'plugin.json')
         shutil.copy2(json_path, target_json_path)
         
-        # 创建 __init__.py 文件
+        # 创建 __init__.py 文件（强制更新以确保内容正确）
         init_path = os.path.join(target_plugin_dir, '__init__.py')
-        if not os.path.exists(init_path):
-            # 从 main_module 推断插件类名
-            if main_module:
-                # main_module 格式如 "capslock_plugin.py"，需要转换为模块名
-                module_name = main_module.replace('.py', '')
-                init_content = f"# {plugin_name}\nfrom .{module_name} import *\n\n__all__ = []\n"
-            else:
-                init_content = f"# {plugin_name}\n"
-            
-            with open(init_path, 'w', encoding='utf-8') as f:
-                f.write(init_content)
+        # 从 main_module 推断插件类名
+        if main_module:
+            # main_module 格式如 "capslock_plugin.py"，需要转换为模块名
+            module_name = main_module.replace('.py', '')
+            init_content = f"# {plugin_name}\nfrom .{module_name} import *\n\n__all__ = []\n"
+        else:
+            init_content = f"# {plugin_name}\n"
+        
+        with open(init_path, 'w', encoding='utf-8') as f:
+            f.write(init_content)
         
         QMessageBox.information(self, "成功", f"插件「{plugin_name}」已安装到 {plugin_folder_name}/")
 

@@ -159,6 +159,42 @@ class PluginSettingsDialog(QDialog):
             row.addWidget(widget)
             self.widgets[key] = widget
 
+        elif stype == "file":
+            file_layout = QHBoxLayout()
+            widget = QLineEdit()
+            widget.setText(str(self.current_settings.get(key, default)))
+            widget.setStyleSheet("""
+                QLineEdit {
+                    background: white; border: 1px solid #ddd; border-radius: 6px;
+                    padding: 6px 10px; color: #333; font-size: 13px;
+                }
+                QLineEdit:focus { border-color: #4A90D9; }
+            """)
+            file_layout.addWidget(widget)
+            
+            browse_btn = QPushButton("浏览")
+            browse_btn.setFixedWidth(60)
+            browse_btn.setStyleSheet("""
+                QPushButton {
+                    background: #2196F3; color: white; border: none;
+                    border-radius: 6px; padding: 6px 12px; font-size: 12px;
+                }
+                QPushButton:hover { background: #1976D2; }
+            """)
+            
+            file_filter = schema_item.get("file_filter", "所有文件 (*.*)")
+            
+            def browse_file():
+                from PyQt5.QtWidgets import QFileDialog
+                path, _ = QFileDialog.getOpenFileName(self, "选择文件", "", file_filter)
+                if path:
+                    widget.setText(path)
+            
+            browse_btn.clicked.connect(browse_file)
+            file_layout.addWidget(browse_btn)
+            row.addLayout(file_layout)
+            self.widgets[key] = widget
+
         elif stype == "number":
             widget = QSpinBox()
             min_val = schema_item.get("min", 0)

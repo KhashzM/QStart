@@ -23,7 +23,6 @@ class StickyNoteWidget(QWidget):
         self._window_start_pos = QPoint()
         self._is_folded = False
         self._on_save_callback = None
-        self._on_todo_callback = None
         self._button_position = "top"
 
         if position is None:
@@ -102,12 +101,6 @@ class StickyNoteWidget(QWidget):
         self.drag_btn.setStyleSheet(btn_style)
         self.drag_btn.installEventFilter(self)
 
-        self.todo_btn = QToolButton()
-        self.todo_btn.setText("📋")
-        self.todo_btn.setFixedSize(22, 22)
-        self.todo_btn.setStyleSheet(btn_style)
-        self.todo_btn.clicked.connect(self._on_todo)
-
         self.fold_btn = QToolButton()
         self.fold_btn.setText("−")
         self.fold_btn.setFixedSize(22, 22)
@@ -115,7 +108,6 @@ class StickyNoteWidget(QWidget):
         self.fold_btn.clicked.connect(self._toggle_fold)
 
         layout.addWidget(self.drag_btn)
-        layout.addWidget(self.todo_btn)
         layout.addWidget(self.fold_btn)
 
     def _apply_color(self):
@@ -279,10 +271,6 @@ class StickyNoteWidget(QWidget):
                     self.move(old_pos.x() - self.width() + TITLE_BAR_SIZE + 10, old_pos.y())
         self._save()
 
-    def _on_todo(self):
-        if self._on_todo_callback:
-            self._on_todo_callback()
-
     def _toggle_drag_mode(self):
         pass
 
@@ -337,6 +325,3 @@ class StickyNoteWidget(QWidget):
 
     def set_save_callback(self, callback):
         self._on_save_callback = callback
-
-    def set_todo_callback(self, callback):
-        self._on_todo_callback = callback

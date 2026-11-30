@@ -1,0 +1,17 @@
+{
+    "name": "Sing-box 代理",
+    "version": "1.0.0",
+    "description": "基于 Sing-box 内核的网络代理插件，支持启动/停止代理、配置订阅和查看状态",
+    "author": "QStart",
+    "main_module": "singbox_plugin.py",
+    "files": [
+        "singbox_plugin.py",
+        "singbox_float_window.py",
+        "singbox_settings_dialog.py",
+        "logo.svg",
+        "sing-box-windows-amd64/sing-box.exe",
+        "sing-box-windows-amd64/libcronet.dll",
+        "sing-box-windows-amd64/LICENSE"
+    ],
+    "keywords": ["proxy", "singbox", "代理", "网络"]
+}

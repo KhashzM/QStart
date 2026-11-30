@@ -10,3 +10,5 @@ venv/
 data/
 debug/
 src/data/
+src/plugin_log.txt
+src/plugins/singbox/sing-box-windows-amd64/

@@ -1,0 +1,28 @@
+[
+  {
+    "name": "记事本",
+    "path": "C:\\Windows\\notepad.exe",
+    "icon": ""
+  },
+  {
+    "name": "计算器",
+    "path": "C:\\Windows\\System32\\calc.exe",
+    "icon": ""
+  },
+  {
+    "name": "画图",
+    "path": "C:\\Windows\\System32\\mspaint.exe",
+    "icon": ""
+  },
+  {
+    "name": "BrightLight",
+    "path": "D:/Code/Python/APP/BrightLight.exe",
+    "icon": ""
+  },
+  {
+    "name": "剪贴板历史",
+    "path": "clipboard",
+    "icon": "",
+    "type": "plugin"
+  }
+]

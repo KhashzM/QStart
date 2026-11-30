@@ -10,18 +10,16 @@ class StickyNotesPlugin(PluginBase):
     def __init__(self):
         super().__init__()
         self._notes: List[Dict[str, Any]] = []
-        self._todos: List[Dict[str, Any]] = []
         self._open_notes: Dict[str, Any] = {}
-        self._todo_dialog = None
         self._note_offset = 0
 
     @property
     def name(self) -> str:
-        return "便签待办"
+        return "便签"
 
     @property
     def description(self) -> str:
-        return "桌面便签和待办事项管理插件，支持便签编辑、透明度设置和待办列表管理"
+        return "桌面便签插件，支持便签创建、编辑、颜色设置和透明度调整"
 
     @property
     def version(self) -> str:
@@ -33,7 +31,7 @@ class StickyNotesPlugin(PluginBase):
 
     @property
     def keywords(self) -> List[str]:
-        return ["note", "便签", "todo", "待办"]
+        return ["note", "便签", "sticky"]
 
     @property
     def trigger_mode(self) -> str:
@@ -110,11 +108,9 @@ class StickyNotesPlugin(PluginBase):
     def preview(self, query: str) -> str:
         q = query.strip().lower()
         note_count = len(self._notes)
-        todo_count = len(self._todos)
-        todo_done = sum(1 for t in self._todos if t.get("done", False))
 
         if q == "":
-            return f"便签({note_count}个) | 待办({todo_count}项, 完成{todo_done}项) | 使用设置调整颜色和透明度"
+            return f"便签({note_count}个) | 使用设置调整颜色和透明度"
 
         parts = q.split(None, 1)
         if len(parts) > 0:
@@ -129,13 +125,8 @@ class StickyNotesPlugin(PluginBase):
                 return f"显示所有便签（共 {note_count} 个）"
             if sub_cmd in ("clear", "清空"):
                 return f"清空所有便签（共 {note_count} 个）"
-            if sub_cmd in ("todo", "待办"):
-                if args.startswith("add"):
-                    todo_text = args[3:].strip()
-                    return f"添加待办: {todo_text}" if todo_text else "添加待办事项"
-                return f"打开待办管理（共 {todo_count} 项）"
 
-        return f"便签待办命令: {q}"
+        return f"便签命令: {q}"
 
     def on_load(self) -> None:
         self._load_data()
@@ -160,7 +151,6 @@ class StickyNotesPlugin(PluginBase):
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     self._notes = data.get("notes", [])
-                    self._todos = data.get("todos", [])
                     for note in self._notes:
                         note.setdefault("color", "#FFEB3B")
                         note.setdefault("opacity", 180)
@@ -169,26 +159,23 @@ class StickyNotesPlugin(PluginBase):
                         note.setdefault("width", 300)
                         note.setdefault("height", 250)
                         note.setdefault("is_folded", False)
-                    print(f"[{self.name}] 已加载 {len(self._notes)} 个便签, {len(self._todos)} 个待办")
+                    print(f"[{self.name}] 已加载 {len(self._notes)} 个便签")
             else:
                 print(f"[{self.name}] 数据文件不存在，将创建新便签")
                 self._notes = []
-                self._todos = []
         except Exception as e:
             print(f"[{self.name}] 加载数据失败: {e}")
             self._notes = []
-            self._todos = []
 
     def _save_data(self):
         try:
             path = self._get_storage_path()
             data = {
                 "notes": self._notes,
-                "todos": self._todos,
             }
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
-            print(f"[{self.name}] 已保存 {len(self._notes)} 个便签, {len(self._todos)} 个待办")
+            print(f"[{self.name}] 已保存 {len(self._notes)} 个便签")
         except Exception as e:
             print(f"[{self.name}] 保存数据失败: {e}")
 
@@ -222,14 +209,23 @@ class StickyNotesPlugin(PluginBase):
                 size=size,
             )
 
+            # 切换到保存的按钮位置（必须在折叠之前）
+            button_position = note_data.get("button_position", "top")
+            if button_position != "top":
+                widget.set_button_position(button_position)
+
             if note_data.get("is_folded", False):
                 widget._is_folded = True
+                widget._unfolded_size = (note_data.get("width", 300), note_data.get("height", 250))
+                widget._unfolded_pos = (note_data.get("x", 100), note_data.get("y", 100))
                 widget.fold_btn.setText("+")
                 widget.text_edit.hide()
-                widget.setFixedHeight(38)
+                if button_position in ("left", "right"):
+                    widget.setFixedWidth(38)
+                else:
+                    widget.setFixedHeight(38)
 
             widget.set_save_callback(self._on_note_save)
-            widget.set_todo_callback(self._open_todo_dialog)
 
             self._open_notes[note_id] = widget
 
@@ -279,31 +275,6 @@ class StickyNotesPlugin(PluginBase):
         self._save_data()
 
         return note_id
-
-    def _open_todo_dialog(self):
-        try:
-            from PyQt5.QtWidgets import QApplication
-            if QApplication.instance() is None:
-                print(f"[{self.name}] 无法打开对话框：QApplication 未创建")
-                return
-
-            from plugins.sticky_notes.todo_dialog import TodoDialog
-
-            if self._todo_dialog is None or not self._todo_dialog.isVisible():
-                self._todo_dialog = TodoDialog(self._todos)
-                self._todo_dialog.set_save_callback(self._on_todo_save)
-
-            self._todo_dialog.show()
-            self._todo_dialog.raise_()
-            self._todo_dialog.activateWindow()
-            self._todo_dialog.input_field.setFocus()
-
-        except Exception as e:
-            print(f"[{self.name}] 打开待办对话框失败: {e}")
-
-    def _on_todo_save(self, todos):
-        self._todos = todos
-        self._save_data()
 
     def update_note_color(self, color):
         for note in self._notes:
@@ -360,18 +331,6 @@ class StickyNotesPlugin(PluginBase):
                     "action": lambda n=note: self._create_note_widget(n),
                 })
 
-        for todo in self._todos:
-            text = todo.get("text", "")
-            if q in text.lower():
-                status = "✓" if todo.get("done", False) else "○"
-                results.append({
-                    "name": f"{'✓' if todo.get('done') else '○'} {text}",
-                    "path": f"todo:{todo.get('id', '')}",
-                    "description": f"待办{'(已完成)' if todo.get('done') else ''}",
-                    "icon": "📋",
-                    "action": lambda: self._open_todo_dialog(),
-                })
-
         return results[:8]
 
     def handle(self, query: str, context: Optional[Dict] = None) -> Dict[str, Any]:
@@ -417,49 +376,14 @@ class StickyNotesPlugin(PluginBase):
                 "data": None,
             }
 
-        if sub_cmd in ("todo", "待办"):
-            todo_args = args.strip()
-            if todo_args.startswith("add") or todo_args.startswith("创建"):
-                todo_text = todo_args[3:].strip() if todo_args.startswith("add") else todo_args[2:].strip()
-                if todo_text:
-                    new_todo = {
-                        "id": str(int(time.time() * 1000)),
-                        "text": todo_text,
-                        "done": False,
-                    }
-                    self._todos.append(new_todo)
-                    self._save_data()
-                    return {
-                        "type": "display",
-                        "message": f"✅ 已添加待办: {todo_text}",
-                        "data": None,
-                    }
-                else:
-                    return {
-                        "type": "display",
-                        "message": "⚠️ 请输入待办内容，如: todo add 买牛奶",
-                        "data": None,
-                    }
-            else:
-                self._open_todo_dialog()
-                todo_done = sum(1 for t in self._todos if t.get("done", False))
-                return {
-                    "type": "display",
-                    "message": f"📋 已打开待办管理（共 {len(self._todos)} 项，完成 {todo_done} 项）",
-                    "data": None,
-                    "hide_window": True,
-                }
-
         return {
             "type": "display",
-            "message": f"📝 未知命令: {q}，可用命令: add/list/clear/todo",
+            "message": f"📝 未知命令: {q}，可用命令: add/list/clear",
             "data": None,
         }
 
     def _build_summary(self) -> Dict[str, Any]:
         note_count = len(self._notes)
-        todo_count = len(self._todos)
-        todo_done = sum(1 for t in self._todos if t.get("done", False))
 
         items = []
 
@@ -476,26 +400,15 @@ class StickyNotesPlugin(PluginBase):
                     "action": lambda n=note: self._create_note_widget(n),
                 })
 
-        if self._todos:
-            for todo in self._todos[:5]:
-                status = "✓" if todo.get("done", False) else "○"
-                items.append({
-                    "name": f"{status} {todo.get('text', '')}",
-                    "path": f"todo:{todo.get('id', '')}",
-                    "description": "待办",
-                    "icon": "📋",
-                    "action": lambda: self._open_todo_dialog(),
-                })
-
         if items:
             return {
                 "type": "results",
-                "message": f"📝 便签({note_count}个) | 📋 待办({todo_count}项, 完成{todo_done}项)（点击查看/编辑）",
+                "message": f"📝 便签({note_count}个)（点击查看/编辑）",
                 "data": items,
             }
         else:
             return {
                 "type": "display",
-                "message": f"📝 便签({note_count}个) | 📋 待办({todo_count}项) | 使用设置调整颜色和透明度",
+                "message": f"📝 便签({note_count}个) | 使用设置调整颜色和透明度",
                 "data": None,
             }

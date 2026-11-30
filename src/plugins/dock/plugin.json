@@ -1,0 +1,14 @@
+{
+    "name": "Dock 栏",
+    "version": "1.0.0",
+    "description": "类似 macOS Dock 的悬浮式应用启动栏，支持应用固定、运行状态显示和动画效果",
+    "author": "QStart",
+    "main_module": "dock_plugin.py",
+    "files": [
+        "dock_plugin.py",
+        "dock_window.py",
+        "dock_icon.py",
+        "logo.svg"
+    ],
+    "keywords": ["dock", "启动栏", "应用", "快速启动"]
+}

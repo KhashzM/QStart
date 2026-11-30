@@ -1,9 +1,20 @@
 import importlib
 import os
 import sys
+import traceback
 from typing import Any, Dict, List, Optional
 
 from plugin_base import PluginBase
+
+
+def _log(msg):
+    """写入日志到文件（打包exe时控制台不可见）"""
+    try:
+        log_path = os.path.join(os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(__file__), "plugin_log.txt")
+        with open(log_path, 'a', encoding='utf-8') as f:
+            f.write(f"{msg}\n")
+    except Exception:
+        pass
 
 
 class PluginManager:
@@ -13,7 +24,15 @@ class PluginManager:
         self._plugins: Dict[str, PluginBase] = {}       # name -> plugin instance
         self._enabled: Dict[str, bool] = {}              # name -> enabled
         self._keyword_map: Dict[str, str] = {}           # keyword -> plugin name
-        self._plugins_dir = plugins_dir or os.path.join(os.path.dirname(__file__), "plugins")
+        
+        if plugins_dir:
+            self._plugins_dir = plugins_dir
+        else:
+            if getattr(sys, 'frozen', False):
+                self._plugins_dir = os.path.join(os.path.dirname(sys.executable), "plugins")
+            else:
+                self._plugins_dir = os.path.join(os.path.dirname(__file__), "plugins")
+        self._plugins_dir = os.path.abspath(self._plugins_dir)
 
     # ── 生命周期 ──────────────────────────────────────────────
 
@@ -23,8 +42,10 @@ class PluginManager:
         Returns:
             已加载的插件名称列表
         """
+        _log(f"[PluginManager] 扫描插件目录: {self._plugins_dir}")
         if not os.path.isdir(self._plugins_dir):
             os.makedirs(self._plugins_dir, exist_ok=True)
+            _log(f"[PluginManager] 创建插件目录: {self._plugins_dir}")
             return []
 
         # 将插件目录加入搜索路径，以便插件可以互相引用 src 下的模块
@@ -53,10 +74,13 @@ class PluginManager:
                     module_name = entry
                 elif os.path.isfile(init_file):
                     module_name = entry
+                else:
+                    _log(f"[PluginManager] 跳过目录 {entry}: 无 plugin.json 或 __init__.py")
             
             if module_name is None:
                 continue
             
+            _log(f"[PluginManager] 发现插件: {entry} (module={module_name})")
             if module_name in priority_plugins:
                 priority_entries.append(entry)
             else:
@@ -96,6 +120,7 @@ class PluginManager:
         """加载单个插件模块"""
         try:
             full_module = f"plugins.{module_name}"
+            _log(f"[PluginManager] 加载插件: {full_module}")
             # 如果已加载过，先 reload
             if full_module in sys.modules:
                 module = importlib.reload(sys.modules[full_module])
@@ -115,13 +140,16 @@ class PluginManager:
                     break
 
             if plugin_instance is None:
+                _log(f"[PluginManager] 插件 {module_name} 中未找到 PluginBase 子类")
                 return None
 
+            _log(f"[PluginManager] 插件 {module_name} 加载成功: {plugin_instance.name}")
             self.register(plugin_instance)
             return plugin_instance
 
         except Exception as e:
-            print(f"[PluginManager] 加载插件 {module_name} 失败: {e}")
+            _log(f"[PluginManager] 加载插件 {module_name} 失败: {e}")
+            _log(traceback.format_exc())
             return None
 
     def register(self, plugin: PluginBase) -> None:
